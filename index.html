@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>P2 猜字大挑戰 3D - 拼圖揭曉搶答遊戲</title>
+  <meta name="description" content="專為 P2 英語教材設計的 2.5D~3D 拼圖揭曉搶答遊戲，結合 Three.js 立體遮罩與即時語音發音。">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <script type="module" crossorigin src="./assets/index-DcHrRRwV.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-Dq4J-TlS.css">
+</head>
+<body>
+  <div id="app">
+    <!-- 3D 舞台渲染容器 -->
+    <div id="three-canvas-container"></div>
+
+    <!-- 頂部 HUD -->
+    <header class="hud-container" id="hud-container">
+      <div class="hud-group">
+        <button class="hud-btn" id="btn-home-nav" title="返回首頁">🏠</button>
+        <button class="hud-btn-danger" id="btn-quit-game" title="結束挑戰並結算" data-i18n="btnEndGame">⏹️ 結束</button>
+        <div class="hud-badge" id="hud-progress">題目 1 / 15</div>
+      </div>
+      <div class="hud-group">
+        <div class="hud-badge score" id="hud-score">⭐ 0</div>
+        <div class="hud-badge combo" id="hud-combo">⚡ 挑戰中</div>
+        <button class="hud-btn lang-btn" id="btn-lang-toggle" title="語言切換">EN</button>
+        <button class="hud-btn" id="btn-mute-toggle" title="音效切換">🔊</button>
+        <button class="hud-btn" id="btn-settings-toggle" title="設定">⚙️</button>
+      </div>
+    </header>
+
+    <!-- 正中央 3D 搶答按鈕 (BUZZ IN!) -->
+    <div class="buzzer-wrapper" id="buzzer-wrapper">
+      <button class="btn-buzz" id="btn-buzz">
+        <span data-i18n="buzzBtn">⚡ 搶答 BUZZ!</span>
+      </button>
+      <div class="buzz-hint" data-i18n="buzzHint">按空白鍵 [Space] 或點擊立即搶答</div>
+    </div>
+
+    <!-- 二選一作答彈窗 -->
+    <div class="choice-modal-overlay" id="choice-modal">
+      <div class="choice-card">
+        <h2 class="choice-title" data-i18n="choiceTitle">請選擇正確單字</h2>
+        <p class="choice-subtitle" data-i18n="choiceSubtitle">按鍵盤 [1] 或 [2] 快速作答</p>
+        <div class="choices-grid" id="choices-grid">
+          <!-- 動態插入選項 A 與 選項 B -->
+        </div>
+      </div>
+    </div>
+
+    <!-- 答題後全圖揭曉底條 (Word Reveal Bar) -->
+    <div class="reveal-bar hidden" id="reveal-bar">
+      <div class="say-it-badge" id="say-it-badge">
+        <span class="say-it-icon">🗣️</span>
+        <span data-i18n="sayItPrompt">跟著大聲唸！Say it out loud!</span>
+      </div>
+      <div class="reveal-info">
+        <div class="reveal-word" id="reveal-word">
+          <span>apple</span>
+        </div>
+        <div class="reveal-zh" id="reveal-zh">蘋果</div>
+      </div>
+      <div class="btn-audio-group">
+        <button class="btn-audio" id="btn-play-en" title="播放英文發音" data-i18n="btnPlayEn">🔊 英文</button>
+        <button class="btn-audio" id="btn-play-zh" title="播放中文發音" data-i18n="btnPlayZh">📢 中文</button>
+      </div>
+      <button class="btn-next" id="btn-next">
+        <span data-i18n="btnNext">下一題 ➔</span>
+        <span class="key-pill">[Space/Enter]</span>
+      </button>
+    </div>
+
+    <!-- 首頁 (Home View) -->
+    <div class="view-screen" id="home-view">
+      <div class="home-top-bar">
+        <button class="hud-btn lang-btn" id="btn-home-lang-toggle" title="語言切換">EN</button>
+      </div>
+      <div class="home-card">
+        <div class="logo-badge" data-i18n="editionBadge">P2 教材正版勘誤重製</div>
+        <h1 class="home-title" data-i18n="appTitle">猜字大挑戰 3D</h1>
+        <p class="home-desc" data-i18n="appDesc">立體方塊隨機散開，在畫面被完全揭曉前，考驗眼力與反應，搶先按下 BUZZ 按鈕回答正確單字！</p>
+
+        <div class="mode-selector" id="home-mode-selector">
+          <button class="mode-chip active" data-count="15">
+            <span data-i18n="modeStandard">標準挑戰</span>
+            <small data-i18n="modeStandardSub">15 題</small>
+          </button>
+          <button class="mode-chip" data-count="25">
+            <span data-i18n="modeEndurance">耐力挑戰</span>
+            <small data-i18n="modeEnduranceSub">25 題</small>
+          </button>
+          <button class="mode-chip" data-count="55">
+            <span data-i18n="modeAll">全量通關</span>
+            <small data-i18n="modeAllSub">全部 55 題</small>
+          </button>
+        </div>
+
+        <button class="btn-start" id="btn-start-game">
+          <span data-i18n="btnStart">🚀 開始挑戰</span>
+        </button>
+
+        <div class="home-footer-actions">
+          <button class="btn-sub highlight-sub" id="btn-open-word-filter">
+            <span data-i18n="btnWordFilter">🎯 練習範圍</span>
+            <span class="filter-count-badge" id="home-word-count-badge">55/55</span>
+          </button>
+          <button class="btn-sub" id="btn-open-settings">
+            <span data-i18n="btnSettings">⚙️ 遊戲設定</span>
+          </button>
+          <button class="btn-sub" id="btn-open-gallery">
+            <span data-i18n="btnGallery">📖 預習單字庫</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 單字練習範圍篩選彈窗 (Word Filter Modal) -->
+    <div class="view-screen hidden" id="word-filter-view">
+      <div class="settings-card word-filter-card" style="max-width: 780px; max-height: 90vh;">
+        <div class="settings-header">
+          <div>
+            <h2 class="settings-title" data-i18n="wordFilterTitle">🎯 設定單字練習範圍</h2>
+            <p class="settings-subtitle" id="word-filter-count-desc" data-i18n="wordFilterDesc">勾選要出題的 Flashcards（已選取 55 / 55）</p>
+          </div>
+          <button class="hud-btn" id="btn-close-word-filter">✕</button>
+        </div>
+
+        <!-- 快捷操作與分類篩選工具列 -->
+        <div class="filter-toolbar">
+          <div class="filter-actions-group">
+            <button class="btn-pill-action" id="btn-select-all-words" data-i18n="btnSelectAll">✓ 全部勾選</button>
+            <button class="btn-pill-action" id="btn-deselect-all-words" data-i18n="btnDeselectAll">✕ 全部取消</button>
+          </div>
+          <div class="category-tabs-group" id="word-category-tabs">
+            <button class="cat-tab active" data-cat="all" data-i18n="catAll">全部 (55)</button>
+            <button class="cat-tab" data-cat="action" data-i18n="catAction">🏃 動作</button>
+            <button class="cat-tab" data-cat="object" data-i18n="catObject">📦 物品</button>
+            <button class="cat-tab" data-cat="animal" data-i18n="catAnimal">🐶 動物</button>
+            <button class="cat-tab" data-cat="person" data-i18n="catPerson">👦 人物</button>
+            <button class="cat-tab" data-cat="food" data-i18n="catFood">🍎 食物</button>
+            <button class="cat-tab" data-cat="other" data-i18n="catOther">✨ 其他</button>
+          </div>
+        </div>
+
+        <!-- 單字卡勾選網格清單 -->
+        <div class="word-checkbox-grid" id="word-checkbox-grid">
+          <!-- 動態渲染 55 個單字勾選項 -->
+        </div>
+
+        <div class="filter-footer-actions">
+          <button class="btn-start" id="btn-apply-word-filter" style="height: 52px; font-size: 1.15rem;">
+            <span data-i18n="btnApplyWords">✓ 儲存練習範圍</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 設定彈窗 (Settings Modal) -->
+    <div class="view-screen hidden" id="settings-view">
+      <div class="settings-card">
+        <div class="settings-header">
+          <h2 class="settings-title" data-i18n="settingsTitle">遊戲設定</h2>
+          <button class="hud-btn" id="btn-close-settings">✕</button>
+        </div>
+
+        <!-- 覆蓋遮片網格大小 (10x10, 15x15 推薦預設, 20x20) -->
+        <div class="setting-row">
+          <label class="setting-label" data-i18n="settingGridLabel">覆蓋遮片密度 (方塊數量)：</label>
+          <div class="options-pill-group" id="setting-grid-size" style="grid-template-columns: repeat(3, 1fr);">
+            <button class="option-pill" data-val="10" data-i18n="settingGrid10">10 × 10 (100塊)</button>
+            <button class="option-pill active" data-val="15" data-i18n="settingGrid15">15 × 15 (225塊 - 推薦)</button>
+            <button class="option-pill" data-val="20" data-i18n="settingGrid20">20 × 20 (400塊)</button>
+          </div>
+        </div>
+
+        <!-- 揭開速度調節 (慢速 / 標準 / 快速) -->
+        <div class="setting-row">
+          <label class="setting-label" data-i18n="settingSpeedLabel">方塊揭開速度：</label>
+          <div class="options-pill-group" id="setting-speed-level" style="grid-template-columns: repeat(3, 1fr);">
+            <button class="option-pill" data-val="slow" data-i18n="speedSlow">🐢 慢速</button>
+            <button class="option-pill active" data-val="normal" data-i18n="speedNormal">⚡ 標準 (推薦)</button>
+            <button class="option-pill" data-val="fast" data-i18n="speedFast">🚀 快速</button>
+          </div>
+        </div>
+
+        <!-- 語音發音模式 -->
+        <div class="setting-row">
+          <label class="setting-label" data-i18n="settingVoiceLabel">揭曉後自動發音：</label>
+          <div class="options-pill-group" id="setting-voice-mode">
+            <button class="option-pill active" data-val="both" data-i18n="voiceBoth">英 + 中雙語</button>
+            <button class="option-pill" data-val="en" data-i18n="voiceEn">僅英文發音</button>
+            <button class="option-pill" data-val="none" data-i18n="voiceNone">手動點擊</button>
+          </div>
+        </div>
+
+        <!-- 出題順序 -->
+        <div class="setting-row">
+          <label class="setting-label" data-i18n="settingOrderLabel">題目出題順序：</label>
+          <div class="options-pill-group" id="setting-order-mode">
+            <button class="option-pill active" data-val="random" data-i18n="orderRandom">隨機打亂</button>
+            <button class="option-pill" data-val="alpha" data-i18n="orderAlpha">A-Z 字母排序</button>
+          </div>
+        </div>
+
+        <!-- 音效音量 -->
+        <div class="setting-row">
+          <label class="setting-label" data-i18n="settingSfxLabel">音效音量 (SFX)：</label>
+          <div class="slider-container">
+            <input type="range" id="slider-sfx" min="0" max="1" step="0.1" value="0.8">
+            <span id="label-sfx">80%</span>
+          </div>
+        </div>
+
+        <!-- 語音音量 -->
+        <div class="setting-row">
+          <label class="setting-label" data-i18n="settingVoiceVolLabel">教材語音音量 (Voice)：</label>
+          <div class="slider-container">
+            <input type="range" id="slider-voice" min="0" max="1" step="0.1" value="1.0">
+            <span id="label-voice">100%</span>
+          </div>
+        </div>
+
+        <button class="btn-start" id="btn-save-settings" style="height: 52px; font-size: 1.15rem; margin-top: 10px;">
+          <span data-i18n="btnSaveSettings">✓ 儲存並完成</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 單字庫預習清單 (Gallery View) -->
+    <div class="view-screen hidden" id="gallery-view">
+      <div class="settings-card" style="max-width: 680px;">
+        <div class="settings-header">
+          <h2 class="settings-title" data-i18n="galleryTitle">P2 全部 55 個單字卡一覽</h2>
+          <button class="hud-btn" id="btn-close-gallery">✕</button>
+        </div>
+        <p style="color: var(--text-sub); font-size: 0.95rem;" data-i18n="galleryHint">點擊任一項目可立即聆聽英文與中文道地發音：</p>
+        <div class="review-list-wrapper" id="gallery-list" style="max-height: 50vh;">
+          <!-- 動態渲染 55 個單字 -->
+        </div>
+      </div>
+    </div>
+
+    <!-- 結算畫面 (Game Over Screen) -->
+    <div class="view-screen hidden" id="gameover-view">
+      <div class="gameover-card">
+        <div class="logo-badge" data-i18n="gameOverBadge">挑戰完成</div>
+        <h2 class="home-title" style="font-size: 2.2rem;" data-i18n="gameOverTitle">恭喜通關！</h2>
+        
+        <div class="stars-container" id="gameover-stars">
+          <span>⭐</span><span>⭐</span><span>⭐</span>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-value" id="stat-score">1500</div>
+            <div class="stat-label" data-i18n="statTotalScore">總得分</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-value" id="stat-accuracy">100%</div>
+            <div class="stat-label" data-i18n="statAccuracy">答對率</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-value" id="stat-correct">15 / 15</div>
+            <div class="stat-label" data-i18n="statCorrectCount">答對題數</div>
+          </div>
+        </div>
+
+        <div class="review-list-wrapper" id="gameover-review-list">
+          <!-- 本輪題目回顧與發音點播 -->
+        </div>
+
+        <div class="home-footer-actions">
+          <button class="btn-start" id="btn-play-again" style="height: 54px; font-size: 1.2rem;">
+            <span data-i18n="btnPlayAgain">🔄 再玩一次</span>
+          </button>
+          <button class="btn-sub" id="btn-gameover-home" style="height: 54px; font-size: 1.1rem;">
+            <span data-i18n="btnBackHome">🏠 回主選單</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>
